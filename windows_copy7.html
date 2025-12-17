@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <title>Windows 12</title>
+  <style>
+    :root{
+      --bg:#004c7f;
+      --panel:#c0c0c0;
+      --panel-dark:#808080;
+      --panel-light:#ffffff;
+      --taskbar:#002b55;
+    }
+    html,body{height:100%;margin:0;font-family:Segoe UI;background:var(--bg);}
+
+    /* Desktop */
+    #desktop{position:relative;width:100%;height:100%;background-size:cover;background-position:center;}
+
+    /* Icons */
+    .icons{position:absolute;left:10px;top:10px}
+    .icon{width:72px;margin:10px;cursor:pointer;text-align:center;color:#fff}
+    .thumb{width:48px;height:48px;background:#eee;border-radius:4px;margin:auto;margin-bottom:4px;display:flex;align-items:center;justify-content:center;font-size:22px}
+
+    /* Windows */
+    .window{position:absolute;width:450px;height:320px;background:var(--panel);border:2px solid var(--panel-dark);display:flex;flex-direction:column;box-shadow:4px 4px rgba(0,0,0,.5);resize:both;overflow:auto;}
+    .titlebar{height:28px;background:linear-gradient(#0057c0,#003f8a);color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 6px;cursor:move}
+    .controls{display:flex;gap:4px}
+    .ctrl{width:20px;height:20px;background:#eee;border:1px solid #000;text-align:center;cursor:pointer;font-weight:bold;line-height:18px}
+    .content{flex:1;padding:6px;overflow:auto;background:#fff}
+
+    /* Taskbar */
+    .taskbar{position:absolute;bottom:0;left:0;right:0;height:40px;background:var(--taskbar);display:flex;align-items:center;padding:4px;color:#fff}
+    #startBtn{background:#ddd;color:#000;padding:6px 10px;border-radius:4px;border:2px solid #000;cursor:pointer;margin-right:10px}
+    .tray{margin-left:auto;padding-right:10px}
+
+    /* Start menu */
+    #startMenu{position:absolute;bottom:48px;left:8px;width:240px;background:var(--panel);border:2px solid #000;padding:6px;display:none}
+    #startMenu button{width:100%;padding:6px;margin:2px 0;text-align:left;cursor:pointer}
+
+    /* Apps */
+    textarea{width:100%;height:100%;box-sizing:border-box}
+    .terminal{background:#000;color:#0f0;padding:6px;font-family:monospace;white-space:pre-wrap;height:100%;overflow:auto}
+    #paintCanvas{border:1px solid #000;background:#fff;cursor:crosshair}
+  </style>
+</head>
+<body>
+
+<!-- DESKTOP -->
+<div id="desktop" style="background-image:url('https://wallpapercave.com/wp/wp2568548.jpg')">
+  <div class="icons">
+    <div class="icon" data-app="explorer"><div class="thumb">📁</div><div>Verkenner</div></div>
+    <div class="icon" data-app="music"><div class="thumb">🎵</div><div>Muziek</div></div>
+    <div class="icon" data-app="paint"><div class="thumb">🎨</div><div>Paint</div></div>
+    <div class="icon" data-app="games"><div class="thumb">🎮</div><div>Games</div></div>
+    <div class="icon" data-app="settings"><div class="thumb">⚙️</div><div>Instellingen</div></div>
+    <div class="icon" data-app="terminal"><div class="thumb">💻</div><div>Terminal</div></div>
+  </div>
+
+  <div class="taskbar">
+    <div id="startBtn">Start</div>
+    <div class="tray" id="tray">00:00</div>
+  </div>
+
+  <div id="startMenu">
+    <button data-launch="explorer">Verkenner</button>
+    <button data-launch="music">Muziekplayer</button>
+    <button data-launch="paint">Paint</button>
+    <button data-launch="games">Mini-games</button>
+    <button data-launch="settings">Instellingen</button>
+    <button data-launch="terminal">Terminal</button>
+  </div>
+</div>
+
+<!-- WINDOW TEMPLATE -->
+<template id="winTpl">
+  <div class="window">
+    <div class="titlebar"><span class="title">App</span>
+      <div class="controls">
+        <div class="ctrl min">–</div>
+        <div class="ctrl max">□</div>
+        <div class="ctrl close">X</div>
+      </div>
+    </div>
+    <div class="content"></div>
+  </div>
+</template>
+
+<!-- APP TEMPLATES -->
+<template id="explorerTpl">
+  <h2>Verkenner</h2>
+  <p>Virtuele bestanden:</p>
+  <ul id="fileList"></ul>
+  <input id="newFileName" placeholder="Nieuwe bestandsnaam">
+  <button id="addFileBtn">Toevoegen</button>
+</template>
+
+<template id="musicTpl">
+  <h2>Muziekplayer</h2>
+  <audio id="musicPlayer" controls>
+    <source src="https://www.kozco.com/tech/piano2.wav">
+  </audio>
+</template>
+
+<template id="paintTpl">
+  <h2>Paint</h2>
+  <canvas id="paintCanvas" width="380" height="220"></canvas>
+</template>
+
+<template id="gamesTpl">
+  <h2>Mini-games</h2>
+  <button id="snakeBtn">Snake</button>
+  <button id="pongBtn">Pong</button>
+  <button id="mineBtn">Minesweeper</button>
+  <p>Kleine simpele versies worden geopend in venster.</p>
+</template>
+
+<template id="settingsTpl">
+  <h2>Instellingen</h2>
+  <label>Achtergrond URL:</label>
+  <input id="bgInput" placeholder="http://...">
+  <button id="bgApply">Toepassen</button>
+</template>
+
+<template id="terminalTpl">
+  <div class="terminal" id="termBox">Tirmal OS v2.0
+Voer 'help' in.
+> </div>
+</template>
+
+<script>
+/* CLOCK */
+setInterval(()=>{
+  tray.textContent=new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+},1000);
+
+/* START MENU */
+startBtn.onclick=()=>startMenu.style.display=startMenu.style.display==='block'?'none':'block';
+
+document.addEventListener('click',e=>{
+  if(!startMenu.contains(e.target)&&e.target!==startBtn) startMenu.style.display='none';
+});
+
+/* WINDOW SYSTEM */
+function openApp(app){
+  const win=document.getElementById('winTpl').content.cloneNode(true).children[0];
+  win.style.left=Math.random()*200+'px';
+  win.style.top=Math.random()*150+'px';
+  const title=win.querySelector('.title');
+  const content=win.querySelector('.content');
+
+  function load(tpl){content.appendChild(tpl.content.cloneNode(true));}
+
+  if(app==='explorer'){title.textContent='Verkenner';load(explorerTpl);setupExplorer(content);}
+  if(app==='music'){title.textContent='Muziekplayer';load(musicTpl);}
+  if(app==='paint'){title.textContent='Paint';load(paintTpl);setupPaint(content);}  
+  if(app==='games'){title.textContent='Games';load(gamesTpl);}  
+  if(app==='settings'){title.textContent='Instellingen';load(settingsTpl);setupSettings(content);}  
+  if(app==='terminal'){title.textContent='Terminal';load(terminalTpl);setupTerminal(content);}  
+
+  win.querySelector('.close').onclick=()=>win.remove();
+  win.querySelector('.min').onclick=()=>win.style.display='none';
+  win.querySelector('.max').onclick=()=>win.classList.toggle('maxed');
+
+  /* Make window draggable */
+  let offsetX=0, offsetY=0, isDown=false;
+  const bar=win.querySelector('.titlebar');
+  bar.onmousedown=(e)=>{
+    isDown=true;
+    offsetX=e.clientX - win.offsetLeft;
+    offsetY=e.clientY - win.offsetTop;
+  };
+  document.onmouseup=()=>{isDown=false};
+  document.onmousemove=(e)=>{
+    if(isDown){
+      win.style.left=(e.clientX - offsetX)+'px';
+      win.style.top=(e.clientY - offsetY)+'px';
+    }
+  };
+
+  desktop.appendChild(win);
+}
+
+/* FILE SYSTEM */
+let files=JSON.parse(localStorage.getItem('files')||'[]');
+function setupExplorer(c){
+  const list=c.querySelector('#fileList');
+  const input=c.querySelector('#newFileName');
+  const btn=c.querySelector('#addFileBtn');
+  function render(){list.innerHTML='';files.forEach(f=>{const li=document.createElement('li');li.textContent=f;list.appendChild(li);});}
+  render();
+  btn.onclick=()=>{files.push(input.value);localStorage.setItem('files',JSON.stringify(files));render();};
+}
+
+/* PAINT */
+function setupPaint(c){
+  const canvas=c.querySelector('#paintCanvas');
+  const ctx=canvas.getContext('2d');
+  let d=false;
+  canvas.onmousedown=()=>d=true;
+  canvas.onmouseup=()=>d=false;
+  canvas.onmousemove=e=>{if(d){ctx.fillRect(e.offsetX,e.offsetY,3,3);}}
+}
+
+/* SETTINGS */
+function setupSettings(c){
+  const bg=c.querySelector('#bgInput');
+  const btn=c.querySelector('#bgApply');
+  btn.onclick=()=>desktop.style.backgroundImage=`url('${bg.value}')`;
+}
+
+/* TERMINAL */
+function setupTerminal(c){
+  const box=c.querySelector('#termBox');
+  let buffer="";
+  document.addEventListener('keydown',e=>{
+    if(e.key.length===1){buffer+=e.key;box.textContent+=e.key;}
+    if(e.key==='Backspace'){buffer=buffer.slice(0,-1);box.textContent=box.textContent.slice(0,-1);}    
+    if(e.key==='Enter'){
+      box.textContent+='\n';
+      runCmd(buffer,box);
+      buffer="";
+      box.textContent+='> ';
+    }
+  });
+}
+function runCmd(cmd,box){
+  if(cmd==='help') box.textContent+='Commando\'s: help, dir, echo [txt], time';
+  else if(cmd==='dir') box.textContent+=files.join('\n');
+  else if(cmd.startsWith('echo ')) box.textContent+=cmd.slice(5);
+  else if(cmd==='time') box.textContent+=new Date().toString();
+  else box.textContent+='Onbekend commando';
+}
+
+/* ICON DOUBLECLICK */
+document.querySelectorAll('.icon').forEach(i=>i.ondblclick=()=>openApp(i.dataset.app));
+
+/* START MENU BUTTONS */
+document.querySelectorAll('[data-launch]').forEach(b=>b.onclick=()=>openApp(b.dataset.launch));
+</script>
+
+
+<!-- Fake Browser Window -->
+<div class="window" id="fakeBrowser" style="display:none;">
+  <div class="titlebar">Fake Browser</div>
+  <input id="browserUrl" placeholder="Voer link in..." style="width:80%;">
+  <button onclick="openRealBrowser()">Open</button>
+  <p>Dit opent de link in jouw echte browser.</p>
+</div>
+
+<!-- BSOD Screen -->
+<div id="bsod" style="display:none;position:fixed;inset:0;background:#001aff;color:white;font-size:40px;text-align:center;padding-top:20%;z-index:999999;">
+  <b>:(</b><br>
+  Er is een probleem opgetreden.<br><br>
+  <small>Windows Simulator stop code: TOO_MANY_WINDOWS</small>
+</div>
+
+<script>
+function openRealBrowser(){
+  const url = document.getElementById("browserUrl").value;
+  if(url) window.open(url, '_blank');
+}
+
+// Open browser app
+document.getElementById("browserIcon")?.addEventListener('dblclick',()=>{
+  document.getElementById("fakeBrowser").style.display='block';
+});
+
+// Window counter + BSOD trigger
+let windowCount = 0;
+function registerWindow(){
+  windowCount++;
+  if(windowCount > 10){
+    document.getElementById("bsod").style.display='block';
+  }
+}
+
+// Apply to all windows
+document.querySelectorAll('.window').forEach(w=>registerWindow());
+
+// Simple open animation
+document.querySelectorAll('.window').forEach(win=>{
+  win.style.transition = 'transform 0.2s, opacity 0.2s';
+  win.addEventListener('mousedown',()=>{
+    win.style.transform='scale(1.02)';
+    setTimeout(()=>win.style.transform='scale(1)',150);
+  });
+});
+</script>
+</body>
+</html>
